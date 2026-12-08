@@ -90,7 +90,7 @@ local function isExcludedModel(model: Instance): boolean
 	if model == localPlayer.Character or (model.Name == localPlayer.Name and model.Parent == Workspace) then
 		return true
 	end
-	if model.Name == "NX3ML" and model.Parent == Workspace then
+	if (model.Name == "NX3ML" or model.Name == "lmtuyung") and model.Parent == Workspace then
 		return true
 	end
 	local rrNpcs = Workspace:FindFirstChild("RRNpcs")
