@@ -1,3 +1,4 @@
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -8,6 +9,8 @@ local camera = Workspace.CurrentCamera
 
 local HIGHLIGHT_NAME = "HumanoidESP"
 
+local CONFIG_FILE = "xoxo_esp_config.json"
+
 -- الإعدادات الافتراضية
 local espEnabled = true
 local espNormalEnabled = true
@@ -16,6 +19,62 @@ local fovEnabled = true
 local wallCheckEnabled = true
 local fovRadius = 150 -- نصف قطر دائرة الـ FOV بالبكسل
 local aimStrength = 0.05 -- قوة تحريك الكاميرا (من 0.005 إلى 1.0)
+
+local function saveConfig()
+	local data = {
+		espEnabled = espEnabled,
+		espNormalEnabled = espNormalEnabled,
+		espUniformEnabled = espUniformEnabled,
+		fovEnabled = fovEnabled,
+		wallCheckEnabled = wallCheckEnabled,
+		fovRadius = fovRadius,
+		aimStrength = aimStrength,
+	}
+	local ok, encoded = pcall(function()
+		return HttpService:JSONEncode(data)
+	end)
+	if not ok then
+		return
+	end
+	if writefile then
+		pcall(writefile, CONFIG_FILE, encoded)
+	end
+	localPlayer:SetAttribute("XoxoESPConfig", encoded)
+end
+
+local function loadConfig()
+	local raw: string? = nil
+	if isfile and readfile and isfile(CONFIG_FILE) then
+		local ok, content = pcall(readfile, CONFIG_FILE)
+		if ok and type(content) == "string" then
+			raw = content
+		end
+	end
+	if not raw then
+		local attr = localPlayer:GetAttribute("XoxoESPConfig")
+		if type(attr) == "string" then
+			raw = attr
+		end
+	end
+	if not raw then
+		return
+	end
+	local ok, decoded = pcall(function()
+		return HttpService:JSONDecode(raw)
+	end)
+	if not ok or type(decoded) ~= "table" then
+		return
+	end
+	if type(decoded.espEnabled) == "boolean" then espEnabled = decoded.espEnabled end
+	if type(decoded.espNormalEnabled) == "boolean" then espNormalEnabled = decoded.espNormalEnabled end
+	if type(decoded.espUniformEnabled) == "boolean" then espUniformEnabled = decoded.espUniformEnabled end
+	if type(decoded.fovEnabled) == "boolean" then fovEnabled = decoded.fovEnabled end
+	if type(decoded.wallCheckEnabled) == "boolean" then wallCheckEnabled = decoded.wallCheckEnabled end
+	if type(decoded.fovRadius) == "number" then fovRadius = math.clamp(decoded.fovRadius, 50, 400) end
+	if type(decoded.aimStrength) == "number" then aimStrength = math.clamp(decoded.aimStrength, 0.005, 1) end
+end
+
+loadConfig()
 
 -- =========================
 -- وظائف الـ ESP
@@ -28,7 +87,7 @@ local function removeESP(model: Model)
 end
 
 local function isExcludedModel(model: Instance): boolean
-	if model.Name == "lmtuyung" and model.Parent == Workspace then
+	if model == localPlayer.Character or (model.Name == localPlayer.Name and model.Parent == Workspace) then
 		return true
 	end
 	local rrNpcs = Workspace:FindFirstChild("RRNpcs")
@@ -216,7 +275,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -60, 0, 30)
 title.Position = UDim2.fromOffset(10, 0)
 title.BackgroundTransparency = 1
-title.Text = "ESP & FOV"
+title.Text = "ESP & FOV [RightShift]"
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.Font = Enum.Font.GothamBold
@@ -466,28 +525,33 @@ local function toggleESP()
 	espEnabled = not espEnabled
 	refreshAllESP()
 	updateUI()
+	saveConfig()
 end
 
 local function toggleFOV()
 	fovEnabled = not fovEnabled
 	updateUI()
+	saveConfig()
 end
 
 local function toggleWallCheck()
 	wallCheckEnabled = not wallCheckEnabled
 	updateUI()
+	saveConfig()
 end
 
 local function toggleNormalESP()
 	espNormalEnabled = not espNormalEnabled
 	refreshAllESP()
 	updateUI()
+	saveConfig()
 end
 
 local function toggleUniformESP()
 	espUniformEnabled = not espUniformEnabled
 	refreshAllESP()
 	updateUI()
+	saveConfig()
 end
 
 espButton.MouseButton1Click:Connect(toggleESP)
@@ -553,13 +617,15 @@ closeButton.MouseButton1Click:Connect(function()
 	screenGui:Destroy()
 end)
 
--- زر حرف K لتشغيل/إيقاف الـ ESP
+-- زر حرف K لتشغيل/إيقاف الـ ESP و RightShift لإخفاء/إظهار الواجهة
 table.insert(connections, UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.K then
 		toggleESP()
+	elseif input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.Insert then
+		panel.Visible = not panel.Visible
 	end
 end))
 
@@ -605,6 +671,9 @@ end))
 
 table.insert(connections, UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		if draggingSlider or draggingFovSlider then
+			saveConfig()
+		end
 		draggingSlider = false
 		draggingFovSlider = false
 	end
@@ -788,7 +857,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -60, 0, 30)
 title.Position = UDim2.fromOffset(10, 0)
 title.BackgroundTransparency = 1
-title.Text = "ESP & FOV"
+title.Text = "ESP & FOV [RightShift]"
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.Font = Enum.Font.GothamBold
@@ -1038,28 +1107,33 @@ local function toggleESP()
 	espEnabled = not espEnabled
 	refreshAllESP()
 	updateUI()
+	saveConfig()
 end
 
 local function toggleFOV()
 	fovEnabled = not fovEnabled
 	updateUI()
+	saveConfig()
 end
 
 local function toggleWallCheck()
 	wallCheckEnabled = not wallCheckEnabled
 	updateUI()
+	saveConfig()
 end
 
 local function toggleNormalESP()
 	espNormalEnabled = not espNormalEnabled
 	refreshAllESP()
 	updateUI()
+	saveConfig()
 end
 
 local function toggleUniformESP()
 	espUniformEnabled = not espUniformEnabled
 	refreshAllESP()
 	updateUI()
+	saveConfig()
 end
 
 espButton.MouseButton1Click:Connect(toggleESP)
@@ -1125,13 +1199,15 @@ closeButton.MouseButton1Click:Connect(function()
 	screenGui:Destroy()
 end)
 
--- زر حرف K لتشغيل/إيقاف الـ ESP
+-- زر حرف K لتشغيل/إيقاف الـ ESP و RightShift لإخفاء/إظهار الواجهة
 table.insert(connections, UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.K then
 		toggleESP()
+	elseif input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.Insert then
+		panel.Visible = not panel.Visible
 	end
 end))
 
@@ -1177,6 +1253,9 @@ end))
 
 table.insert(connections, UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		if draggingSlider or draggingFovSlider then
+			saveConfig()
+		end
 		draggingSlider = false
 		draggingFovSlider = false
 	end
